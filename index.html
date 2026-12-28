@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Neon Runner</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d18;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px}
+header{width:min(960px,100%);display:flex;justify-content:space-between;align-items:center;padding:8px 4px 12px;gap:12px}
+h1{font-size:clamp(18px,4vw,25px);margin:0;letter-spacing:1px}h1 span{color:#52e6ff}
+.stats{display:flex;gap:14px;font-weight:700;color:#c9d8f4;font-size:14px}
+#game{width:min(960px,100%);aspect-ratio:16/9;max-height:68vh;border:1px solid #263957;border-radius:16px;background:#0b1426;box-shadow:0 20px 70px #0009;display:block}
+.controls{width:min(960px,100%);display:flex;justify-content:space-between;align-items:center;padding-top:12px;color:#91a4c5;font-size:13px}
+.pad{display:flex;gap:10px}.btn{border:1px solid #3c5a80;background:#152642;color:white;border-radius:14px;padding:13px 22px;font-size:16px;font-weight:800;min-width:76px;box-shadow:inset 0 1px #ffffff18;touch-action:none}
+.btn:active{background:#245078;transform:scale(.97)}#jump{background:#123d56;border-color:#37c9ef}
+@media(min-width:700px){.pad{opacity:.55}.btn{padding:9px 16px;min-width:62px}}
+@media(max-width:500px){#game{max-height:58vh}.controls{font-size:11px}.btn{padding:13px 18px}}
+</style>
+</head>
+<body>
+<div id="wrap">
+<header><h1>NEON <span>RUNNER</span></h1><div class="stats"><div>★ <b id="score">0</b></div><div>РЕКОРД <b id="best">0</b></div></div></header>
+<canvas id="game" width="960" height="540"></canvas>
+<div class="controls"><span>ПРОБЕЛ / ↑ — прыжок</span><div class="pad"><button class="btn" id="left" aria-label="Влево">←</button><button class="btn" id="jump">ПРЫЖОК ↑</button><button class="btn" id="right" aria-label="Вправо">→</button></div></div>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),scoreEl=document.getElementById('score'),bestEl=document.getElementById('best');
+const W=960,H=540,ground=440;let player,obstacles,stars,score,best=Number(localStorage.getItem('neonBest')||0),speed,spawn,starSpawn,over,started,keys={};
+bestEl.textContent=best;
+function reset(){player={x:150,y:ground-54,w:42,h:54,vy:0,onGround:true};obstacles=[];stars=[];score=0;speed=6;spawn=70;starSpawn=100;over=false;started=true;scoreEl.textContent=0}
+function jump(){if(!started){reset();return}if(over){reset();return}if(player.onGround){player.vy=-15;player.onGround=false}}
+function key(e,down){if(['ArrowUp','ArrowLeft','ArrowRight',' ','Space'].includes(e.key))e.preventDefault();keys[e.key]=down;if(down&&(e.key==='ArrowUp'||e.key===' '||e.key==='Space'))jump()}
+addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));
+function bind(id,fn){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();fn(true)});el.addEventListener('pointerup',e=>{e.preventDefault();fn(false)});el.addEventListener('pointerleave',()=>fn(false));}
+bind('jump',d=>{if(d)jump()});bind('left',d=>keys.touchLeft=d);bind('right',d=>keys.touchRight=d);
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function draw(){
+ctx.clearRect(0,0,W,H);
+let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#101d38');g.addColorStop(1,'#080e1c');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+for(let i=0;i<70;i++){let x=(i*173-score*.15)%W;if(x<0)x+=W;let y=(i*83)%330;ctx.fillStyle='rgba(153,205,255,.55)';ctx.fillRect(x,y,2,2)}
+ctx.fillStyle='#132746';ctx.fillRect(0,ground,W,H-ground);ctx.fillStyle='#31d9ff';ctx.fillRect(0,ground,W,3);
+for(let i=0;i<20;i++){let x=(i*70-score*2)%W;if(x<0)x+=W;ctx.fillStyle='#24466a';ctx.fillRect(x,ground+35,35,3)}
+// player
+ctx.shadowColor='#36dfff';ctx.shadowBlur=18;rect(player.x,player.y,player.w,player.h,'#48dcff');ctx.shadowBlur=0;
+rect(player.x+25,player.y+12,8,8,'#09233a');rect(player.x+8,player.y+player.h-7,12,7,'#b4f6ff');
+obstacles.forEach(o=>{ctx.shadowColor='#ff527c';ctx.shadowBlur=14;rect(o.x,o.y,o.w,o.h,'#ff527c');ctx.shadowBlur=0;rect(o.x+5,o.y+7,5,o.h-14,'#ffb1c2')});
+stars.forEach(s=>{ctx.save();ctx.translate(s.x,s.y);ctx.rotate(Date.now()/350);ctx.fillStyle='#ffe66d';ctx.shadowColor='#ffe66d';ctx.shadowBlur=14;ctx.beginPath();for(let i=0;i<10;i++){let r=i%2?7:15,a=i*Math.PI/5-Math.PI/2;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.restore()});
+if(!started||over){ctx.fillStyle='#06101dcc';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 54px system-ui';ctx.fillText(over?'ИГРА ОКОНЧЕНА':'NEON RUNNER',W/2,220);ctx.font='24px system-ui';ctx.fillStyle='#9bdff5';ctx.fillText(over?'Счёт: '+Math.floor(score/10):'Собирай звёзды и перепрыгивай препятствия',W/2,275);ctx.font='bold 22px system-ui';ctx.fillStyle='#ffe66d';ctx.fillText('НАЖМИ, ЧТОБЫ '+(over?'СЫГРАТЬ ЕЩЁ':'НАЧАТЬ'),W/2,345)}
+}
+function update(){
+if(started&&!over){
+if((keys.ArrowUp||keys[' '])&&player.onGround)jump();
+player.vy+=.72;player.y+=player.vy;if(player.y+player.h>=ground){player.y=ground-player.h;player.vy=0;player.onGround=true}
+if(keys.ArrowLeft||keys.touchLeft)player.x=Math.max(30,player.x-5);if(keys.ArrowRight||keys.touchRight)player.x=Math.min(430,player.x+5);
+score+=1;speed=6+Math.min(7,score/700);scoreEl.textContent=Math.floor(score/10);
+spawn--;if(spawn<=0){let h=35+Math.random()*48;obstacles.push({x:W+20,y:ground-h,w:25+Math.random()*22,h});spawn=65+Math.random()*55-speed*2}
+starSpawn--;if(starSpawn<=0){stars.push({x:W+20,y:ground-100-Math.random()*150,r:14});starSpawn=85+Math.random()*70}
+obstacles.forEach(o=>o.x-=speed);stars.forEach(s=>s.x-=speed);
+obstacles=obstacles.filter(o=>o.x+o.w>0);stars=stars.filter(s=>s.x>-30);
+for(const o of obstacles){if(player.x<o.x+o.w-5&&player.x+player.w>o.x+5&&player.y<o.y+o.h-4&&player.y+player.h>o.y+4){over=true;best=Math.max(best,Math.floor(score/10));localStorage.setItem('neonBest',best);bestEl.textContent=best}}
+stars=stars.filter(s=>{let hit=player.x<s.x+15&&player.x+player.w>s.x-15&&player.y<s.y+15&&player.y+player.h>s.y-15;if(hit)score+=100;return !hit});
+}
+draw();requestAnimationFrame(update)}
+c.addEventListener('pointerdown',()=>{if(!started||over)jump()});
+reset();started=false;update();
+})();
+</script>
+</body></html>
